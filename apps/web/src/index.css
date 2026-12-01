@@ -345,6 +345,24 @@
   }
 }
 
+/* phone search: the field opens from the magnifier on its right in 150ms on the strong ease-out (a clip, no transform) */
+@theme {
+  --animate-search-open: search-open 150ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+
+  @keyframes search-open {
+    from {
+      clip-path: inset(0 0 0 calc(100% - 2rem) round var(--radius-lg));
+    }
+  }
+}
+
+/* phone search: the open field takes the place of what comes before it in its header (the title), in any header */
+@media (max-width: 899px) {
+  :has(~ [data-search-open]) {
+    display: none;
+  }
+}
+
 /* unsaved view changes: 180ms fade and a 4px rise on the strong ease-out */
 @theme {
   --animate-view-bar-enter: view-bar-enter 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
