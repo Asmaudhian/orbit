@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
-import { Add, SidebarRight2 } from 'reicon-react'
+import { Add } from 'reicon-react'
 import { cn } from 'cn'
 import { SideSheet, SideSheetContent } from '@/components/common/SideSheet'
+import { SidebarToggleIcon } from '@/components/common/icons/SidebarToggleIcon'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { MenuSurfaceContext } from '@/components/ui/menuSurface'
 import { useIsInstallationAdmin } from '@/features/workspaces/permissions'
@@ -73,7 +74,7 @@ export function NoWorkspaceShell() {
           <div className="flex shrink-0 items-center gap-1">
             <UserMenu topbar />
             <Button variant="ghost" size="icon-lg" className="-mr-1 text-muted-foreground" aria-label="Open sidebar" onClick={() => setDrawerOpen(true)}>
-              <SidebarRight2 className="size-5" />
+              <SidebarToggleIcon className="size-5" />
             </Button>
           </div>
         </header>

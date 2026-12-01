@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router'
-import { SidebarRight2 } from 'reicon-react'
+import { SidebarToggleIcon } from '@/components/common/icons/SidebarToggleIcon'
 import { Button } from '@/components/ui/button'
 import { useIsGuest } from '@/features/workspaces/permissions'
 import { ActivityBell } from './ActivityBell'
@@ -29,7 +29,7 @@ export function Topbar({ onOpenDrawer, inboxUnread = false }: { onOpenDrawer: ()
         <UserMenu topbar />
         {guest ? null : (
           <Button variant="ghost" size="icon-lg" className="-mr-1 text-muted-foreground" aria-label="Open sidebar" onClick={onOpenDrawer}>
-            <SidebarRight2 className="size-5" />
+            <SidebarToggleIcon className="size-5" />
           </Button>
         )}
       </div>

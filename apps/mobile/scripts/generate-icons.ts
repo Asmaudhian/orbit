@@ -70,6 +70,13 @@ const reicon = dirname(createRequire(import.meta.url).resolve('reicon-react/pack
 /** Icons the web also draws with `weight="Filled"`, as `<name>Filled`. */
 const FILLED = { hashtagFilled: 'Hashtag', lockFilled: 'Lock', starFilled: 'Star' } as const
 
+/** Icons the web draws itself instead of with reicon, with the same paths. */
+const CUSTOM = {
+  // apps/web/src/components/common/icons/SidebarToggleIcon.tsx: the top bar's drawer button, as in Coolify
+  sidebarToggle:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="4" stroke="currentColor" stroke-width="1.6"/><path d="M16 9v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+} as const
+
 function outline(component: string, weight: 'O' | 'F' = 'O'): string {
   const source = readFileSync(resolve(reicon, 'icons', `${component}.js`), 'utf8')
   const markup = new RegExp(`\\b${weight}:\\s*\`([^\`]*)\``).exec(source)?.[1]
@@ -98,9 +105,13 @@ const all: Record<string, string> = { ...ICONS }
 for (const [name, component] of Object.entries(webIcons())) {
   if (!curated.has(component) && !(name in all)) all[name] = component
 }
-const entries = [...Object.entries(all).map(([name, component]) => [name, component, 'O'] as const), ...Object.entries(FILLED).map(([name, component]) => [name, component, 'F'] as const)]
+const entries = [
+  ...Object.entries(all).map(([name, component]) => [name, `reicon ${component}`, outline(component)] as const),
+  ...Object.entries(FILLED).map(([name, component]) => [name, `reicon ${component} (Filled)`, outline(component, 'F')] as const),
+  ...Object.entries(CUSTOM).map(([name, markup]) => [name, 'drawn by the web', markup] as const),
+]
   .sort(([a], [b]) => a.localeCompare(b))
-  .map(([name, component, weight]) => `  /** reicon ${component}${weight === 'F' ? ' (Filled)' : ''} */\n  ${name}: ${JSON.stringify(outline(component, weight))},`)
+  .map(([name, source, markup]) => `  /** ${source} */\n  ${name}: ${JSON.stringify(markup)},`)
 
 /** The pixel "O" of the web's sign-in card, as the web serves it. */
 const logo = readFileSync(resolve(import.meta.dir, '../../web/public/logo.svg'), 'utf8').trim()

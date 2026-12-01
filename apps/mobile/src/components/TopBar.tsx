@@ -78,7 +78,7 @@ export function TopBar() {
           <Icon name="chevronDown" size={14} color={dark ? colors.sidebarTint : muted} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Open sidebar" onPress={openDrawer} className="-mr-1 size-9 items-center justify-center rounded-lg active:bg-muted">
-          <Icon name="sidebarRight2" size={20} color={colors.mutedForeground} />
+          <Icon name="sidebarToggle" size={20} color={colors.mutedForeground} />
         </Pressable>
       </View>
       <AccountMenu visible={accountOpen} onClose={() => setAccountOpen(false)} onNavigate={(href) => router.navigate(href)} />
