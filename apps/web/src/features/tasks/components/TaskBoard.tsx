@@ -1,5 +1,5 @@
 import { focusAdjacentColumn, taskRowTarget, useVirtualTaskRows } from '@/shortcuts/taskTarget'
-import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import { defaultRangeExtractor, measureElement as measureSize, useVirtualizer } from '@tanstack/react-virtual'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ import { boardGrid, canDrag, cellTasks, valuesOf, zoneIdOf, type GroupValues } f
 import { useCollapsedGroups } from '@/features/views/useCollapsedGroups'
 import { useGroupDrop } from '@/features/views/useGroupDrop'
 import { useScrollMemory } from '@/lib/useScrollMemory'
+import { useIsPhone } from '@/features/chat/pages/useChatViewport'
 import { useNestDrop } from '@/features/views/useNestDrop'
 import { useParentActions } from '@/features/tasks/useParentActions'
 import type { DisplayOptions, TaskProperty } from '@/features/views/viewState'
@@ -49,6 +50,11 @@ export interface TaskBoardProps {
 }
 
 const COLUMN_WIDTH = 320
+/**
+ * A phone column: the board's width less 20px of each neighbor and the 12px gaps beside it, so the columns on both sides
+ * show; at most 380px on a wider phone.
+ */
+const PHONE_COLUMN_WIDTH = 'min(calc(100cqw - 64px), 380px)'
 /** The height of a card before any card is measured, and the space between cards. */
 const CARD_HEIGHT = 110
 const CARD_GAP = 7
@@ -75,7 +81,8 @@ function estimatedSize(sizeKey: string, taskId: string) {
 /**
  * Kanban: columns from the grouping, optional swim lanes from the sub-grouping; drops rewrite both fields.
  * The board has its own scroll. Each column (or lane cell) is a TanStack virtual list on that scroller, so only the
- * cards near the view are in the DOM.
+ * cards near the view are in the DOM. On a phone without swim lanes, the board only scrolls sideways and stops on each
+ * column, and each column scrolls its own cards (a virtual list on the column).
  */
 export function TaskBoard({ tasks, users, labels, statuses, projects, taskFields, display, groupContext, collapseScope, activeTaskId, onOpen }: TaskBoardProps) {
   const { workspace } = useWorkspace()
@@ -115,6 +122,7 @@ export function TaskBoard({ tasks, users, labels, statuses, projects, taskFields
 
   const dragEnabled = canDrag(display)
   const { columns, lanes } = boardGrid(tasks, display, groupContext)
+  const columnScroll = useIsPhone() && !lanes
   // the scroller is state: the cells' virtualizers attach to it once it is in the DOM
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
@@ -251,7 +259,7 @@ export function TaskBoard({ tasks, users, labels, statuses, projects, taskFields
   }
 
   const columnHeader = (column: TaskGroup) => (
-    <header className="flex h-[38px] items-center gap-[7px] px-2.5 text-xs font-semibold text-muted-foreground transition-colors duration-150 group-data-[drop-over]/col:text-primary">
+    <header className="flex h-[38px] shrink-0 items-center gap-[7px] px-2.5 text-xs font-semibold text-muted-foreground transition-colors duration-150 group-data-[drop-over]/col:text-primary">
       <GroupIcon group={column} context={groupContext} />
       <span className="truncate">{column.label}</span>
       <MilestoneLate milestone={milestoneOf(column)} />
@@ -266,6 +274,7 @@ export function TaskBoard({ tasks, users, labels, statuses, projects, taskFields
       scroller={scroller}
       savedTop={savedTop}
       sizeKey={`${display.properties.join(',')}|${customFields.map((field) => field.id).join(',')}`}
+      columnScroll={columnScroll}
       dragId={drag?.taskId ?? null}
       drop={drop}
       dragHeight={dragHeight}
@@ -274,7 +283,7 @@ export function TaskBoard({ tasks, users, labels, statuses, projects, taskFields
       renderCard={renderCard}
     />
   )
-  const gridStyle = { gridTemplateColumns: `repeat(${columns.length}, ${COLUMN_WIDTH}px)` }
+  const gridStyle = { gridTemplateColumns: `repeat(${columns.length}, ${columnScroll ? PHONE_COLUMN_WIDTH : `${COLUMN_WIDTH}px`})` }
   const picker = duplicateTask ? (
     <TaskPickerDialog
       open
@@ -289,8 +298,20 @@ export function TaskBoard({ tasks, users, labels, statuses, projects, taskFields
 
   if (!lanes) {
     return (
-      <div ref={attachScroller} data-slot="task-board" data-virtual-scroller className="h-full overflow-auto" onFocus={onFocus}>
-        <div className="relative grid min-h-full min-w-max gap-3 p-3" aria-busy={saving} style={gridStyle}>
+      <div
+        ref={attachScroller}
+        data-slot="task-board"
+        data-virtual-scroller
+        data-column-scroll={columnScroll || undefined}
+        // a phone: sideways only, stopping on each column (centered, a strip of both neighbors shows); the columns
+        // scroll their cards. The container sizes the columns (`PHONE_COLUMN_WIDTH`).
+        // its scrollbar shows only while it scrolls (`markScrolling`): at rest it looked like something to drag
+        className="h-full overflow-auto data-column-scroll:@container data-column-scroll:snap-x data-column-scroll:snap-mandatory data-column-scroll:overflow-y-hidden data-column-scroll:not-data-scrolling:[scrollbar-color:transparent_transparent] data-column-scroll:not-data-scrolling:[&::-webkit-scrollbar-thumb]:bg-transparent"
+        onFocus={onFocus}
+        onScroll={columnScroll ? markScrolling : undefined}
+      >
+        {/* on a phone the 32px side padding lets the first and the last column stop in the middle */}
+        <div className={cn('relative grid min-h-full min-w-max gap-3 p-3', columnScroll && 'h-full grid-rows-[minmax(0,1fr)] items-start px-8 pb-1')} aria-busy={saving} style={gridStyle}>
           {columns.map((column) => {
             const values = valuesOf(column)
             return renderZone({ variant: 'column', zone: zoneIdOf(values), values, cell: column.tasks, header: columnHeader(column) })
@@ -359,6 +380,8 @@ interface BoardZoneProps {
   header?: ReactNode
   scroller: HTMLDivElement | null
   savedTop: () => number
+  /** The column scrolls its own cards (a phone): its virtual list is on the column, not on the board's scroller. */
+  columnScroll: boolean
   /** The shown properties, which set a card's height. */
   sizeKey: string
   dragId: string | null
@@ -385,6 +408,19 @@ function GroupTotals({ tasks, className }: { tasks: Task[]; className?: string }
   )
 }
 
+/** The scrollers whose `data-scrolling` ends after the scroll stops. */
+const scrollEnds = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>()
+/**
+ * Marks a phone scroller `data-scrolling` while it scrolls and for a moment after, so its scrollbar shows only then (as
+ * on iOS and Android). The attribute is set on the element, not in state: a scroll renders nothing.
+ */
+function markScrolling(event: UIEvent<HTMLElement>) {
+  const element = event.currentTarget
+  element.setAttribute('data-scrolling', '')
+  clearTimeout(scrollEnds.get(element))
+  scrollEnds.set(element, setTimeout(() => element.removeAttribute('data-scrolling'), 800))
+}
+
 const BoardCard = memo(function BoardCard({ task, values, renderCard }: { task: Task; values: GroupValues; renderCard: BoardZoneProps['renderCard'] }) {
   return renderCard(task, values)
 })
@@ -399,15 +435,25 @@ const topIn = (scroller: HTMLElement, element: HTMLElement) =>
  * far outside the view (a lane below, a column off to the side) mounts no cards. The dragged card stays mounted
  * (unmounting the drag source cancels the browser drag), and the drop placeholder pushes the cards below it down.
  */
-function BoardZone({ variant, zone, values, cell, header, scroller, savedTop, sizeKey, dragId, drop, dragHeight, keepId, zoneProps, renderCard }: BoardZoneProps) {
+function BoardZone({ variant, zone, values, cell, header, scroller, savedTop, columnScroll, sizeKey, dragId, drop, dragHeight, keepId, zoneProps, renderCard }: BoardZoneProps) {
   const list = useRef<HTMLDivElement>(null)
   const [margin, setMargin] = useState(0)
   const [near, setNear] = useState(false)
+  // the column's own scroller (`columnScroll`), as state like the board's: the virtualizer attaches to it once it is in
+  // the DOM. Its position is remembered like the board's, so back from a task the column shows the same cards.
+  const columnRef = useRef<HTMLDivElement | null>(null)
+  const [column, setColumn] = useState<HTMLDivElement | null>(null)
+  const attachColumn = useCallback((element: HTMLDivElement | null) => {
+    columnRef.current = element
+    setColumn(element)
+  }, [])
+  const savedColumnTop = useScrollMemory(columnRef, `task-board:${zone}`, columnScroll)
   // the list's top in the scroller: again when the board renders new cells (a card moved between lanes) and when the
-  // board's content changes size (a card in a lane above was measured)
+  // board's content changes size (a card in a lane above was measured). In its own column the list starts at the top.
   useLayoutEffect(() => {
-    if (scroller && list.current) setMargin(topIn(scroller, list.current))
-  }, [scroller, cell])
+    if (columnScroll) setMargin(0)
+    else if (scroller && list.current) setMargin(topIn(scroller, list.current))
+  }, [scroller, cell, columnScroll])
   useLayoutEffect(() => {
     const element = list.current
     const content = scroller?.firstElementChild
@@ -416,22 +462,22 @@ function BoardZone({ variant, zone, values, cell, header, scroller, savedTop, si
     const rect = element.getBoundingClientRect()
     const view = scroller.getBoundingClientRect()
     setNear(rect.bottom > view.top - ZONE_MARGIN && rect.top < view.bottom + ZONE_MARGIN && rect.right > view.left - ZONE_MARGIN && rect.left < view.right + ZONE_MARGIN)
-    const resize = new ResizeObserver(() => setMargin(topIn(scroller, element)))
-    resize.observe(content)
+    const resize = columnScroll ? null : new ResizeObserver(() => setMargin(topIn(scroller, element)))
+    resize?.observe(content)
     const intersection = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), { root: scroller, rootMargin: `${ZONE_MARGIN}px` })
     intersection.observe(element)
     return () => {
-      resize.disconnect()
+      resize?.disconnect()
       intersection.disconnect()
     }
-  }, [scroller])
+  }, [scroller, columnScroll])
   const kept = cell.flatMap((task, index) => (task.id === keepId || task.id === dragId ? [index] : []))
   const virtualizer = useVirtualizer({
     count: cell.length,
-    getScrollElement: () => scroller,
-    // where the board is: the remembered position on the first mount (back from a task), else the current one (a
-    // column or lane added later must not move the board)
-    initialOffset: () => scroller?.scrollTop ?? savedTop(),
+    getScrollElement: () => (columnScroll ? column : scroller),
+    // where the board (or the column) is: the remembered position on the first mount (back from a task), else the
+    // current one (a column or lane added later must not move the board)
+    initialOffset: () => (columnScroll ? (column?.scrollTop ?? savedColumnTop()) : (scroller?.scrollTop ?? savedTop())),
     scrollMargin: margin,
     gap: CARD_GAP,
     getItemKey: (index) => cell[index].id,
@@ -453,7 +499,7 @@ function BoardZone({ variant, zone, values, cell, header, scroller, savedTop, si
     },
   })
   // every zone shares the scroller: correcting the scroll for one column's measured card would move all the others
-  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () => false
+  if (!columnScroll) virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () => false
   const items = virtualizer.getVirtualItems()
   const measurements = virtualizer.measurementsCache
   const listHeight = virtualizer.getTotalSize()
@@ -502,9 +548,25 @@ function BoardZone({ variant, zone, values, cell, header, scroller, savedTop, si
     )
   }
   return (
-    <section className="group/col min-w-0 rounded-md bg-muted/40 transition-shadow data-drop-over:ring-1 data-drop-over:ring-primary/40 data-drop-over:ring-inset" {...dropProps}>
+    <section
+      className={cn(
+        'group/col min-w-0 rounded-md bg-muted/40 transition-shadow data-drop-over:ring-1 data-drop-over:ring-primary/40 data-drop-over:ring-inset',
+        // as tall as its cards, at most the board's height; the header stays and the cards scroll under it. One swipe
+        // moves one column, and a column fades as it leaves the middle, so the stop on the next one shows
+        columnScroll && 'flex max-h-full snap-center snap-always flex-col supports-[animation-timeline:view()]:animate-board-column-focus',
+      )}
+      style={columnScroll ? { animationTimeline: 'view(inline)' } : undefined}
+      {...dropProps}
+    >
       {header}
-      <div className="min-h-[120px] px-[7px] pb-[7px]">
+      <div
+        ref={columnScroll ? attachColumn : undefined}
+        data-virtual-scroller={columnScroll || undefined}
+        // the scrollbar shows only while the column scrolls (`markScrolling`): at rest, the one of the column on the left
+        // showed at the edge of the screen. After the last card a 16px space shows the end of the list
+        className={cn('min-h-[120px] px-[7px]', columnScroll ? 'shrink overflow-y-auto overscroll-y-contain pb-4 not-data-scrolling:[scrollbar-color:transparent_transparent] not-data-scrolling:[&::-webkit-scrollbar-thumb]:bg-transparent' : 'pb-[7px]')}
+        onScroll={columnScroll ? markScrolling : undefined}
+      >
         {cards}
         {others === 0 && drop?.zone !== zone ? <div className="flex h-[72px] items-center justify-center text-xs text-muted-foreground/70">No tasks</div> : null}
       </div>

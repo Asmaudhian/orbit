@@ -173,6 +173,48 @@ test('swim lanes: one collapsible lane per sub-group with a sticky label, cards 
   expect(view.getByRole('heading', { name: 'Moving' })).toBeTruthy()
 })
 
+function onPhone(run: () => void) {
+  const original = window.matchMedia
+  window.matchMedia = ((query: string) => ({
+    matches: query === '(max-width: 899px)',
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia
+  try {
+    run()
+  } finally {
+    window.matchMedia = original
+  }
+}
+
+test('on a phone the board stops on each column and each column scrolls its own cards', () => {
+  onPhone(() => {
+    const view = renderBoard([task('moving', 'todo', 0), task('other', 'doing', 1)])
+    const board = view.container.querySelector<HTMLElement>('[data-slot="task-board"]')!
+    expect(board.hasAttribute('data-column-scroll')).toBe(true)
+    expect(board.className).toContain('data-column-scroll:snap-x')
+    const column = columnOf(view, 'Todo')
+    expect(column.className).toContain('snap-center')
+    expect(column.className).toContain('snap-always')
+    // the column's cards sit in its own scroller, under the column header
+    const cards = column.querySelector<HTMLElement>('[data-virtual-scroller]')!
+    expect(cards.className).toContain('overflow-y-auto')
+    // a space after the last card shows the end of the list
+    expect(cards.className).toContain('pb-4')
+    expect(within(cards).getByRole('heading', { name: 'Moving' })).toBeTruthy()
+  })
+})
+
+test('on a phone with swim lanes the board keeps one scroller for every lane', () => {
+  onPhone(() => {
+    const view = renderBoard([task('moving', 'todo', 0)], { display: { sub_group_by: 'priority' } })
+    const board = view.container.querySelector<HTMLElement>('[data-slot="task-board"]')!
+    expect(board.hasAttribute('data-column-scroll')).toBe(false)
+    expect(board.querySelectorAll('[data-virtual-scroller]')).toHaveLength(0)
+  })
+})
+
 test('a drop into another column and lane changes both fields in one write', async () => {
   const writes: Write[] = []
   captureWrites(writes)

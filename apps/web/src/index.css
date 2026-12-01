@@ -380,6 +380,26 @@
   }
 }
 
+/*
+ * Phone task board: a column fades as it leaves the middle of the board, following the sideways scroll (a view
+ * timeline, set inline), so the stop on the next column shows. Only where scroll timelines exist: elsewhere a
+ * zero-length animation would hold the faded frame. Opacity only: a transform would make the column the containing
+ * block of fixed overlays.
+ */
+@theme {
+  --animate-board-column-focus: board-column-focus linear both;
+
+  @keyframes board-column-focus {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+}
+
 /* "Message sent" toast: the bar runs out, linearly, when the message goes (its duration is set inline) */
 @theme {
   --animate-undo-countdown: undo-countdown linear forwards;
