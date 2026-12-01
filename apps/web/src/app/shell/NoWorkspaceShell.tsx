@@ -10,6 +10,7 @@ import { useIsInstallationAdmin } from '@/features/workspaces/permissions'
 import { useAppSidebarTheme } from '@/lib/customTheme'
 import { useSidebarMenuSurface } from './sidebarMenu'
 import { SettingsAreaLinks } from './SidebarNav'
+import { StatusBarTint } from './StatusBarTint'
 import { UserMenu } from './UserMenu'
 
 /**
@@ -46,6 +47,7 @@ export function NoWorkspaceShell() {
   )
   return (
     <div className="flex h-[var(--app-height,100svh)] w-full overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] min-[900px]:floating:gap-2 min-[900px]:floating:p-2">
+      <StatusBarTint />
       <aside
         className={cn(sidebarTheme.scheme, 'relative flex w-56 shrink-0 flex-col overflow-hidden border-r border-sidebar-edge bg-sidebar bg-linear-to-b from-sidebar-wash to-transparent to-[520px] px-3 text-sidebar-foreground max-[899px]:hidden floating:rounded-lg floating:border')}
         style={sidebarTheme.style}

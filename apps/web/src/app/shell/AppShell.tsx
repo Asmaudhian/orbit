@@ -44,6 +44,7 @@ import { setOpenPage, useAppSidebarTheme } from '@/lib/customTheme'
 import { MenuSurfaceContext } from '@/components/ui/menuSurface'
 import { useSidebarMenuSurface } from './sidebarMenu'
 import { drawerHostsPageList, hostsPageList, SidebarSlotContext } from './sidebarSlot'
+import { StatusBarTint } from './StatusBarTint'
 import { PullOverlay } from '@/features/pulls/PullOverlay'
 
 const desktopQuery = '(min-width: 900px)'
@@ -168,6 +169,7 @@ function Shell() {
     <SidebarSlotContext value={hostsList ? pageListSlot : drawerHostsList ? drawerListSlot : null}>
     {/* Floating navigation (Account settings → Appearance, desktop): framed panels on a dotted backdrop */}
     <div className="flex h-[var(--app-height,100svh)] w-full overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] min-[900px]:floating:gap-2 min-[900px]:floating:p-2">
+      <StatusBarTint />
       <aside
         className={cn(
           sidebarTheme.scheme,

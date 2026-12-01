@@ -7,7 +7,9 @@ test('visible height prefers the visual viewport so Safari chrome is excluded', 
 })
 
 test('an installed app fills 100vh when the visual viewport is only a status bar short', () => {
-  expect(shellHeight({ standalone: true, visual: 812, inner: 812, large: 874 })).toBe(874)
+  expect(shellHeight({ standalone: true, underStatusBar: true, visual: 812, inner: 812, large: 874 })).toBe(874)
+  // below an opaque status bar, 100vh counts the status bar too: the window is right
+  expect(shellHeight({ standalone: true, underStatusBar: false, visual: 812, inner: 812, large: 874 })).toBe(812)
   expect(shellHeight({ standalone: false, visual: 612, inner: 844, large: 844 })).toBe(612)
 })
 

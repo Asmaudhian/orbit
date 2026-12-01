@@ -17,10 +17,12 @@ export function isStandaloneDisplay(
  * In a browser tab, use the visual viewport so Safari toolbars do not cover the dock.
  * In an installed app, `visualViewport` and `svh` stay short by about the status bar
  * even though `100vh` fills the window (viewport-fit=cover + black-translucent).
+ * Without black-translucent (`underStatusBar` false), `100vh` is a status bar too tall: use the window.
  * Follow the visual viewport there only when the keyboard is open.
  */
 export function shellHeight(input: {
   standalone: boolean
+  underStatusBar?: boolean
   visual: number | null
   inner: number
   large: number
@@ -28,6 +30,7 @@ export function shellHeight(input: {
   const visual = input.visual ?? input.inner
   if (!input.standalone) return Math.max(0, Math.round(visual))
   if (keyboardOpen(input)) return Math.max(0, Math.round(visual))
+  if (!input.underStatusBar) return Math.max(0, Math.round(input.inner))
   return Math.round(Math.max(input.inner, input.large, 0))
 }
 
@@ -54,7 +57,7 @@ export function applyVisibleViewport(
 function largeViewportProbe() {
   const probe = document.createElement('div')
   probe.setAttribute('aria-hidden', 'true')
-  probe.style.cssText = 'position:fixed;top:0;height:100vh;width:0;visibility:hidden;pointer-events:none'
+  probe.style.cssText = 'position:fixed;top:0;height:100vh;width:0;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box;visibility:hidden;pointer-events:none'
   document.documentElement.appendChild(probe)
   return probe
 }
@@ -100,6 +103,7 @@ export function bindVisibleViewport(
   const apply = () => {
     const input = {
       standalone: isStandaloneDisplay(),
+      underStatusBar: parseFloat(getComputedStyle(probe).paddingTop) > 0,
       visual: viewport?.height ?? null,
       inner: window.innerHeight,
       large: probe.getBoundingClientRect().height || window.innerHeight,
